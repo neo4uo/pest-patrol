@@ -1,0 +1,183 @@
+
+<!doctype html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Pest Patrol</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#172923;color:white;font:bold 16px system-ui;display:grid;place-items:center;height:100dvh;overflow:hidden}
+canvas{width:min(100vw,56.25dvh);height:100dvh;touch-action:none;background:#303a39}
+#overlay{position:absolute;text-align:center;background:#142a22ed;padding:28px;border-radius:20px;width:min(85vw,340px)}
+button{background:#b9ed65;color:#172923;border:0;border-radius:12px;padding:15px 35px;font:inherit}
+h1{color:#b9ed65;margin:0}
+p{font-weight:400}
+</style>
+</head>
+<body>
+<canvas id="c" width="360" height="640"></canvas>
+<div id="overlay">
+<h1>PEST PATROL</h1>
+<p>Drag left or right. Your sprayer fires automatically. Stop the invasion!</p>
+<button id="start">PLAY</button>
+</div>
+<script>
+const c=document.querySelector('#c'),
+g=c.getContext('2d'),
+o=document.querySelector('#overlay'),
+btn=document.querySelector('#start');
+
+let x=180,target=180,bugs=[],shots=[],
+score=0,lives=3,wave=1,t=0,spawn=0,
+fire=0,playing=false,last=0;
+
+const types=[
+{icon:'🐜',hp:1,speed:85,points:10},
+{icon:'🪳',hp:3,speed:48,points:30},
+{icon:'🕷️',hp:2,speed:65,points:20}
+];
+
+function start(){
+x=target=180;
+bugs=[];shots=[];
+score=0;lives=3;wave=1;
+t=spawn=fire=0;
+playing=true;o.hidden=true;
+}
+btn.onclick=start;
+
+function move(e){
+let r=c.getBoundingClientRect();
+target=Math.max(22,Math.min(338,
+(e.clientX-r.left)*360/r.width));
+}
+c.onpointerdown=e=>{
+c.setPointerCapture(e.pointerId);
+move(e);
+};
+c.onpointermove=e=>{
+if(e.buttons||e.pointerType==='touch')move(e);
+};
+addEventListener('keydown',e=>{
+if(e.key==='ArrowLeft')target=Math.max(22,target-40);
+if(e.key==='ArrowRight')target=Math.min(338,target+40);
+});
+
+function update(d){
+t+=d;
+wave=1+Math.floor(t/20);
+x+=(target-x)*Math.min(1,d*16);
+spawn-=d;fire-=d;
+
+if(spawn<=0){
+let a=types[Math.floor(Math.random()*Math.min(3,wave+1))];
+bugs.push({...a,x:35+Math.random()*290,y:-25,phase:Math.random()*6});
+spawn=Math.max(.24,.85-wave*.065);
+}
+
+if(fire<=0){
+shots.push({x,y:548});
+fire=.13;
+}
+
+for(let s of shots)s.y-=430*d;
+
+for(let b of bugs){
+b.y+=b.speed*(1+.12*(wave-1))*d;
+if(b.icon==='🕷️')
+b.x=Math.max(20,Math.min(340,b.x+Math.sin(t*5+b.phase)*65*d));
+}
+
+for(let s of shots){
+if(s.dead)continue;
+for(let b of bugs){
+if(b.hp>0&&Math.abs(s.x-b.x)<19&&Math.abs(s.y-b.y)<19){
+s.dead=true;
+b.hp--;
+if(!b.hp)score+=b.points;
+break;
+}
+}
+}
+
+shots=shots.filter(s=>!s.dead&&s.y>0);
+bugs=bugs.filter(b=>{
+if(b.hp<=0)return false;
+if(b.y>575){lives--;return false;}
+return true;
+});
+
+if(lives<=0){
+lives=0;playing=false;o.hidden=false;
+o.innerHTML='<h1>GAME OVER</h1><p>Score: '+score+' · Wave '+wave+'</p><button id="again">PLAY AGAIN</button>';
+document.querySelector('#again').onclick=start;
+}
+}
+
+function draw(){
+g.fillStyle='#343d3b';
+g.fillRect(0,0,360,640);
+g.fillStyle='#718477';
+g.fillRect(0,0,18,640);
+g.fillRect(342,0,18,640);
+g.fillStyle='#c4c0a0';
+
+for(let y=-40;y<640;y+=85)
+g.fillRect(178,y+(t*25)%85,4,32);
+
+g.fillStyle='#1b2b24';
+g.fillRect(0,0,360,52);
+g.fillStyle='white';
+g.font='bold 16px system-ui';
+g.textAlign='left';
+g.fillText('SCORE '+score,12,32);
+g.textAlign='center';
+g.fillText('WAVE '+wave,180,32);
+g.textAlign='right';
+g.fillStyle='#ff9a85';
+g.fillText('♥ '+lives,348,32);
+
+for(let s of shots){
+g.fillStyle='#c9f77b';
+g.beginPath();
+g.ellipse(s.x,s.y,4,9,0,0,7);
+g.fill();
+}
+
+g.textAlign='center';
+g.font='30px system-ui';
+for(let b of bugs)g.fillText(b.icon,b.x,b.y+10);
+
+g.fillStyle='#101d18';
+g.fillRect(x-13,588,10,22);
+g.fillRect(x+3,588,10,22);
+g.fillStyle='#a9c66c';
+g.fillRect(x-18,561,36,32);
+g.fillStyle='#e2b67f';
+g.beginPath();
+g.arc(x,554,12,0,7);
+g.fill();
+g.fillStyle='#e9d46c';
+g.fillRect(x-14,543,28,7);
+g.fillStyle='#83b7b1';
+g.fillRect(x-11,568,22,25);
+g.fillStyle='#202e29';
+g.fillRect(x-3,540,6,24);
+g.fillStyle='#b9ed65';
+g.fillRect(0,618,360,2);
+g.fillStyle='white';
+g.font='12px system-ui';
+g.fillText('DRAG TO MOVE • AUTO SPRAY',180,635);
+}
+
+function loop(now){
+let d=Math.min(.04,(now-last)/1000||0);
+last=now;
+if(playing)update(d);
+draw();
+requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
