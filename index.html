@@ -1,183 +1,313 @@
-
 <!doctype html>
-<html>
+<html lang="en">
 <head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Pest Patrol</title>
+<meta name="theme-color" content="#172923">
+<title>Pest Patrol 0.02</title>
 <style>
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:#172923;color:white;font:bold 16px system-ui;display:grid;place-items:center;height:100dvh;overflow:hidden}
-canvas{width:min(100vw,56.25dvh);height:100dvh;touch-action:none;background:#303a39}
-#overlay{position:absolute;text-align:center;background:#142a22ed;padding:28px;border-radius:20px;width:min(85vw,340px)}
-button{background:#b9ed65;color:#172923;border:0;border-radius:12px;padding:15px 35px;font:inherit}
-h1{color:#b9ed65;margin:0}
-p{font-weight:400}
+#game{position:relative;width:min(100vw,56.25dvh);height:100dvh;isolation:isolate}
+canvas{display:block;width:100%;height:100%;touch-action:none;background:#303a39}
+#overlay{position:absolute;z-index:2;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;background:#142a22f8;padding:20px 18px;border:1px solid #4a6655;border-radius:20px;width:min(91%,340px);max-height:96%;overflow:auto;box-shadow:0 10px 50px #0005}
+button{background:#b9ed65;color:#172923;border:0;border-radius:12px;padding:13px 22px;font:inherit;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+button:focus-visible,input:focus-visible{outline:3px solid #f6dc7d;outline-offset:3px}
+#pause{position:absolute;z-index:1;top:0.7%;right:2%;width:12%;height:6.6%;padding:0;border-radius:9px;font-size:18px;line-height:1;display:grid;place-items:center}
+#pause span{display:flex;gap:4px}
+#pause span::before,#pause span::after{content:"";display:block;width:5px;height:17px;border-radius:1px;background:currentColor}
+h1{color:#b9ed65;margin:0;font-size:clamp(23px,7vw,30px)}
+h2{font-size:15px;color:#b9ed65;margin:14px 0 6px;letter-spacing:.04em}
+p{font-weight:400;margin:10px 0;line-height:1.4}
+.version{font-size:12px;color:#b0c5b6;margin:4px 0 12px}
+#play,#resume,#again{width:100%}
+#leaderboard{margin-top:12px;border-top:1px solid #466051;padding-top:1px}
+#leaders{padding:0;margin:0;list-style:none;text-align:left}
+#leaders li{display:flex;align-items:center;gap:8px;padding:6px 7px;border-bottom:1px solid #ffffff14;font-size:14px}
+#leaders li:last-child{border-bottom:0}
+#leaders .rank{color:#e9d46c;min-width:20px}
+#leaders .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#leaders .points{font-variant-numeric:tabular-nums;color:#b9ed65}
+#leaderStatus,#submitStatus{font-size:13px;color:#c5d4c7;margin:7px 0}
+#scoreForm{display:grid;gap:8px;text-align:left;margin:14px 0 11px}
+#scoreForm label{font-size:14px}
+input{width:100%;font:inherit;color:#fff;background:#263e31;border:1px solid #7c9b7b;border-radius:9px;padding:9px}
+#scoreForm small{font-size:12px;color:#c5d4c7;font-weight:400}
+#scoreForm button{padding:11px 12px}
+#again{background:transparent;color:#b9ed65;border:1px solid #b9ed65;margin-top:4px}
+#quit{background:transparent;color:#b9ed65;border:1px solid #b9ed65;width:100%;margin-top:8px}
+@media(max-height:520px){#overlay{padding:12px 10px;width:96%}h1{font-size:19px}h2,p{margin:5px 0;font-size:13px}button{padding:9px;font-size:13px}#leaders li{padding:3px;font-size:12px}.version{margin:2px 0 5px}}
 </style>
 </head>
 <body>
-<canvas id="c" width="360" height="640"></canvas>
+<main id="game" aria-label="Pest Patrol">
+<canvas id="c" width="360" height="640" aria-label="Pest Patrol game field"></canvas>
+<button id="pause" type="button" aria-label="Pause game" title="Pause game" hidden><span aria-hidden="true"></span></button>
 <div id="overlay">
-<h1>PEST PATROL</h1>
-<p>Drag left or right. Your sprayer fires automatically. Stop the invasion!</p>
-<button id="start">PLAY</button>
+  <section id="menu">
+    <h1>PEST PATROL</h1><p class="version">BETA 0.02 · NO ADS</p>
+    <p>Drag left or right. Your sprayer fires automatically. Collect a spreader upgrade before wave six!</p>
+    <button id="play" type="button">PLAY</button>
+  </section>
+  <section id="paused" hidden>
+    <h1>PAUSED</h1>
+    <p id="pauseReason">Take a break. Your progress is saved for this game.</p>
+    <button id="resume" type="button">RESUME</button>
+    <button id="quit" type="button">END GAME</button>
+  </section>
+  <section id="gameover" hidden>
+    <h1>GAME OVER</h1><p id="finalScore"></p>
+    <form id="scoreForm">
+      <label for="nickname">Leaderboard nickname</label>
+      <input id="nickname" name="nickname" maxlength="16" autocomplete="off" placeholder="Your nickname" required>
+      <small>Your nickname and score appear on the shared public leaderboard. No real name needed.</small>
+      <button type="submit" id="submitScore">SUBMIT SCORE</button>
+      <p id="submitStatus" role="status" hidden></p>
+    </form>
+    <button id="again" type="button">PLAY AGAIN</button>
+  </section>
+  <section id="leaderboard" aria-labelledby="leaderTitle">
+    <h2 id="leaderTitle">SHARED TOP 3</h2>
+    <ol id="leaders"></ol>
+    <p id="leaderStatus" role="status">Loading scores…</p>
+  </section>
 </div>
+</main>
 <script>
-const c=document.querySelector('#c'),
-g=c.getContext('2d'),
-o=document.querySelector('#overlay'),
-btn=document.querySelector('#start');
-
-let x=180,target=180,bugs=[],shots=[],
-score=0,lives=3,wave=1,t=0,spawn=0,
-fire=0,playing=false,last=0;
-
+'use strict';
+const c=document.querySelector('#c'),g=c.getContext('2d'),
+o=document.querySelector('#overlay'),pauseBtn=document.querySelector('#pause'),
+menu=document.querySelector('#menu'),pausePanel=document.querySelector('#paused'),
+gameover=document.querySelector('#gameover'),leaderboard=document.querySelector('#leaderboard'),
+leaders=document.querySelector('#leaders'),leaderStatus=document.querySelector('#leaderStatus'),
+scoreForm=document.querySelector('#scoreForm'),nickname=document.querySelector('#nickname'),
+submitBtn=document.querySelector('#submitScore'),submitStatus=document.querySelector('#submitStatus');
+const API='https://pest-patrol-leaderboard.sinceremochi64.chatgpt.site';
+let x=180,target=180,bugs=[],shots=[],score=0,lives=3,wave=1,t=0,spawn=0,
+fire=0,playing=false,paused=false,last=0,activePointer=null,
+spreader=false,pickup=null,pickupAt=Infinity,pickupSpawned=false,round=0,session=Promise.resolve(null),submitted=false;
 const types=[
 {icon:'🐜',hp:1,speed:85,points:10},
 {icon:'🪳',hp:3,speed:48,points:30},
 {icon:'🕷️',hp:2,speed:65,points:20}
 ];
 
-function start(){
-x=target=180;
-bugs=[];shots=[];
-score=0;lives=3;wave=1;
-t=spawn=fire=0;
-playing=true;o.hidden=true;
+async function request(path,opts={}){
+ const response=await fetch(API+path,{...opts,cache:'no-store',signal:AbortSignal.timeout(8000)});
+ if(!response.ok){
+   const fallback='Leaderboard temporarily unavailable.';
+   const data=await response.json().catch(()=>({}));
+   throw new Error(data.error||fallback);
+ }
+ return response.json();
 }
-btn.onclick=start;
-
+function renderScores(scores){
+ leaders.replaceChildren();
+ for(const [i,s] of scores.slice(0,3).entries()){
+  const li=document.createElement('li'),rank=document.createElement('span'),name=document.createElement('span'),points=document.createElement('span');
+  rank.className='rank';rank.textContent='#'+(i+1);
+  name.className='name';name.textContent=s.nickname;
+  points.className='points';points.textContent=Number(s.score).toLocaleString();
+  li.append(rank,name,points);leaders.append(li);
+ }
+ leaderStatus.hidden=scores.length>0;
+ leaderStatus.textContent=scores.length?'':'No scores yet. Be the first!';
+}
+async function refreshScores(){
+ leaderStatus.hidden=false;leaderStatus.textContent='Loading scores…';
+ try{const data=await request('/api/leaderboard');renderScores(data.scores);}
+ catch{leaderStatus.hidden=false;leaderStatus.textContent='Shared leaderboard is offline. Try again later.';}
+}
+function showPanel(panel,withScores=false){
+ menu.hidden=panel!==menu;pausePanel.hidden=panel!==pausePanel;gameover.hidden=panel!==gameover;
+ leaderboard.hidden=!withScores;o.hidden=false;
+ if(withScores)refreshScores();
+}
+function start(){
+ x=target=180;bugs=[];shots=[];
+ score=0;lives=3;wave=1;t=spawn=fire=0;
+ activePointer=null;spreader=false;pickup=null;pickupSpawned=false;
+ // One falling upgrade, randomly scheduled during waves 1–5. It reaches
+ // the player before wave six even at its latest spawn time.
+ pickupAt=6+Math.random()*82;
+ playing=true;paused=false;submitted=false;round++;
+ o.hidden=true;pauseBtn.hidden=false;last=performance.now();
+ submitBtn.disabled=false;nickname.disabled=false;submitBtn.textContent='SUBMIT SCORE';submitStatus.hidden=true;
+ try{nickname.value=localStorage.getItem('pestPatrolNickname')||'';}catch{}
+ session=request('/api/runs',{method:'POST'}).then(data=>data.token).catch(()=>null);
+}
+function pauseGame(reason='Take a break. Resume when you’re ready.'){
+ if(!playing||paused)return;
+ paused=true;activePointer=null;target=x;pauseBtn.hidden=true;
+ document.querySelector('#pauseReason').textContent=reason;
+ showPanel(pausePanel);
+}
+function resumeGame(){
+ if(!playing||!paused)return;
+ activePointer=null;paused=false;last=performance.now();o.hidden=true;pauseBtn.hidden=false;
+}
+function endGame(){
+ if(!playing)return;
+ playing=false;paused=false;activePointer=null;pauseBtn.hidden=true;
+ document.querySelector('#finalScore').textContent='Score: '+score.toLocaleString()+' · Wave '+wave;
+ showPanel(gameover,true);
+}
+document.querySelector('#play').onclick=start;
+document.querySelector('#again').onclick=start;
+document.querySelector('#resume').onclick=resumeGame;
+document.querySelector('#quit').onclick=endGame;
+pauseBtn.onclick=()=>pauseGame();
 function move(e){
-let r=c.getBoundingClientRect();
-target=Math.max(22,Math.min(338,
-(e.clientX-r.left)*360/r.width));
+ const r=c.getBoundingClientRect();
+ target=Math.max(22,Math.min(338,(e.clientX-r.left)*360/r.width));
 }
 c.onpointerdown=e=>{
-c.setPointerCapture(e.pointerId);
-move(e);
+ if(!playing||paused||activePointer!==null)return;
+ activePointer=e.pointerId;
+ try{c.setPointerCapture(e.pointerId);}catch{}
+ move(e);
 };
 c.onpointermove=e=>{
-if(e.buttons||e.pointerType==='touch')move(e);
+ if(!playing||paused||e.pointerId!==activePointer)return;
+ const r=c.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){
+   pauseGame('You left the screen. Resume when you’re ready.');return;
+ }
+ move(e);
 };
-addEventListener('keydown',e=>{
-if(e.key==='ArrowLeft')target=Math.max(22,target-40);
-if(e.key==='ArrowRight')target=Math.min(338,target+40);
+function release(e){
+ if(e.pointerId===activePointer)pauseGame('You released the screen. Resume when you’re ready.');
+}
+c.onpointerup=release;c.onpointercancel=release;c.onlostpointercapture=release;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame('You left the game. Resume when you’re ready.');});
+window.addEventListener('blur',()=>pauseGame('You left the game. Resume when you’re ready.'));
+window.addEventListener('pagehide',()=>pauseGame('You left the game. Resume when you’re ready.'));
+window.addEventListener('keydown',e=>{
+ if(/^(INPUT|TEXTAREA|BUTTON)$/.test(e.target?.tagName||''))return;
+ if((e.code==='Space'||e.key==='Escape'||e.key.toLowerCase()==='p')&&playing){
+  e.preventDefault();if(!e.repeat){if(paused)resumeGame();else pauseGame();}return;
+ }
+ if(!playing||paused)return;
+ if(e.key==='ArrowLeft'){e.preventDefault();target=Math.max(22,target-40);}
+ if(e.key==='ArrowRight'){e.preventDefault();target=Math.min(338,target+40);}
+});
+scoreForm.addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(playing||submitted||submitBtn.disabled)return;
+ const name=nickname.value.trim().replace(/ +/g,' ');
+ if(!/^[\p{L}\p{N}][\p{L}\p{N} _-]{0,15}$/u.test(name)){
+  submitStatus.hidden=false;submitStatus.textContent='Use 1–16 letters, numbers, spaces, hyphens or underscores.';return;
+ }
+ const thisRound=round, result={nickname:name,score,wave,elapsed:t};
+ submitBtn.disabled=true;nickname.disabled=true;submitStatus.hidden=false;
+ submitStatus.textContent='Saving your score…';
+ try{
+  const token=await session;
+  if(thisRound!==round)return;
+  if(!token)throw new Error('No online game session. Play again with an internet connection to submit.');
+  const data=await request('/api/scores',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(result)});
+  if(thisRound!==round)return;
+  submitted=true;submitBtn.textContent='SCORE SAVED';submitStatus.textContent='Score saved to the shared leaderboard!';
+  try{localStorage.setItem('pestPatrolNickname',name);}catch{}
+  renderScores(data.scores);
+ }catch(error){
+  if(thisRound!==round)return;
+  submitBtn.disabled=false;nickname.disabled=false;submitStatus.textContent=error.message||'Could not save score. Please try again.';
+ }
 });
 
 function update(d){
-t+=d;
-wave=1+Math.floor(t/20);
-x+=(target-x)*Math.min(1,d*16);
-spawn-=d;fire-=d;
-
-if(spawn<=0){
-let a=types[Math.floor(Math.random()*Math.min(3,wave+1))];
-bugs.push({...a,x:35+Math.random()*290,y:-25,phase:Math.random()*6});
-spawn=Math.max(.24,.85-wave*.065);
-}
-
-if(fire<=0){
-shots.push({x,y:548});
-fire=.13;
-}
-
-for(let s of shots)s.y-=430*d;
-
-for(let b of bugs){
-b.y+=b.speed*(1+.12*(wave-1))*d;
-if(b.icon==='🕷️')
-b.x=Math.max(20,Math.min(340,b.x+Math.sin(t*5+b.phase)*65*d));
-}
-
-for(let s of shots){
-if(s.dead)continue;
-for(let b of bugs){
-if(b.hp>0&&Math.abs(s.x-b.x)<19&&Math.abs(s.y-b.y)<19){
-s.dead=true;
-b.hp--;
-if(!b.hp)score+=b.points;
-break;
-}
-}
-}
-
-shots=shots.filter(s=>!s.dead&&s.y>0);
-bugs=bugs.filter(b=>{
-if(b.hp<=0)return false;
-if(b.y>575){lives--;return false;}
-return true;
-});
-
-if(lives<=0){
-lives=0;playing=false;o.hidden=false;
-o.innerHTML='<h1>GAME OVER</h1><p>Score: '+score+' · Wave '+wave+'</p><button id="again">PLAY AGAIN</button>';
-document.querySelector('#again').onclick=start;
-}
+ t+=d;
+ wave=1+Math.floor(t/20);
+ x+=(target-x)*Math.min(1,d*16);
+ spawn-=d;fire-=d;
+ if(!pickupSpawned&&t>=pickupAt){
+  pickup={x:42+Math.random()*276,y:-20};
+  pickupSpawned=true;
+ }
+ if(pickup){
+  pickup.y+=105*d;
+  if(pickup.y>=535&&pickup.y<=600&&Math.abs(pickup.x-x)<34){
+   spreader=true;pickup=null;
+  }else if(pickup.y>625){pickup=null;}
+ }
+ if(spawn<=0){
+  const a=types[Math.floor(Math.random()*Math.min(3,wave+1))];
+  bugs.push({...a,x:35+Math.random()*290,y:-25,phase:Math.random()*6});
+  spawn=Math.max(.24,.85-wave*.065);
+ }
+ if(fire<=0){
+  for(const angle of spreader?[-.32,0,.32]:[0]){
+   shots.push({x,y:548,vx:Math.sin(angle)*430,vy:-Math.cos(angle)*430,angle});
+  }
+  fire=.13;
+ }
+ for(const s of shots){s.x+=s.vx*d;s.y+=s.vy*d;}
+ for(const b of bugs){
+  b.y+=b.speed*(1+.12*(wave-1))*d;
+  if(b.icon==='🕷️')b.x=Math.max(20,Math.min(340,b.x+Math.sin(t*5+b.phase)*65*d));
+ }
+ for(const s of shots){
+  if(s.dead)continue;
+  for(const b of bugs){
+   if(b.hp>0&&Math.abs(s.x-b.x)<19&&Math.abs(s.y-b.y)<19){
+    s.dead=true;b.hp--;
+    if(!b.hp)score+=b.points;
+    break;
+   }
+  }
+ }
+ shots=shots.filter(s=>!s.dead&&s.y>0&&s.x>0&&s.x<360);
+ bugs=bugs.filter(b=>{
+  if(b.hp<=0)return false;
+  if(b.y>575){lives--;return false;}
+  return true;
+ });
+ if(lives<=0){lives=0;endGame();}
 }
 
 function draw(){
-g.fillStyle='#343d3b';
-g.fillRect(0,0,360,640);
-g.fillStyle='#718477';
-g.fillRect(0,0,18,640);
-g.fillRect(342,0,18,640);
-g.fillStyle='#c4c0a0';
-
-for(let y=-40;y<640;y+=85)
-g.fillRect(178,y+(t*25)%85,4,32);
-
-g.fillStyle='#1b2b24';
-g.fillRect(0,0,360,52);
-g.fillStyle='white';
-g.font='bold 16px system-ui';
-g.textAlign='left';
-g.fillText('SCORE '+score,12,32);
-g.textAlign='center';
-g.fillText('WAVE '+wave,180,32);
-g.textAlign='right';
-g.fillStyle='#ff9a85';
-g.fillText('♥ '+lives,348,32);
-
-for(let s of shots){
-g.fillStyle='#c9f77b';
-g.beginPath();
-g.ellipse(s.x,s.y,4,9,0,0,7);
-g.fill();
+ g.fillStyle='#343d3b';
+ g.fillRect(0,0,360,640);
+ g.fillStyle='#718477';g.fillRect(0,0,18,640);g.fillRect(342,0,18,640);
+ g.fillStyle='#c4c0a0';
+ for(let y=-40;y<640;y+=85)g.fillRect(178,y+(t*25)%85,4,32);
+ g.fillStyle='#1b2b24';g.fillRect(0,0,360,52);
+ g.fillStyle='white';g.font='bold 15px system-ui';g.textAlign='left';
+ g.fillText('SCORE '+score,12,31);
+ g.textAlign='center';g.fillText('WAVE '+wave,169,31);
+ g.textAlign='right';g.fillStyle='#ff9a85';g.fillText('♥ '+lives,296,31);
+ for(const s of shots){
+  g.fillStyle=spreader?'#f6dc7d':'#c9f77b';
+  g.beginPath();g.ellipse(s.x,s.y,4,9,s.angle,0,7);g.fill();
+ }
+ g.textAlign='center';g.font='30px system-ui';
+ for(const b of bugs)g.fillText(b.icon,b.x,b.y+10);
+ if(pickup){
+  g.save();g.translate(pickup.x,pickup.y);g.fillStyle='#202e29';g.strokeStyle='#f6dc7d';g.lineWidth=3;
+  g.beginPath();g.arc(0,0,17+Math.sin(t*7)*1.5,0,Math.PI*2);g.fill();g.stroke();
+  g.strokeStyle='#b9ed65';g.lineWidth=3;g.lineCap='round';
+  for(const a of [-.55,0,.55]){g.beginPath();g.moveTo(0,8);g.lineTo(Math.sin(a)*20,-8);g.stroke();}
+  g.font='bold 11px system-ui';g.fillStyle='#f6dc7d';g.fillText('SPREADER',0,32);g.restore();
+ }
+ g.fillStyle='#101d18';g.fillRect(x-13,588,10,22);g.fillRect(x+3,588,10,22);
+ g.fillStyle='#a9c66c';g.fillRect(x-18,561,36,32);
+ g.fillStyle='#e2b67f';g.beginPath();g.arc(x,554,12,0,7);g.fill();
+ g.fillStyle='#e9d46c';g.fillRect(x-14,543,28,7);
+ g.fillStyle=spreader?'#f6dc7d':'#83b7b1';g.fillRect(x-11,568,22,25);
+ g.fillStyle='#202e29';g.fillRect(x-3,540,6,24);
+ g.fillStyle='#b9ed65';g.fillRect(0,618,360,2);
+ g.fillStyle=spreader?'#f6dc7d':'white';g.font='12px system-ui';
+ g.fillText(spreader?'SPREADER ACTIVE • DRAG TO MOVE':'DRAG TO MOVE • AUTO SPRAY',180,635);
 }
-
-g.textAlign='center';
-g.font='30px system-ui';
-for(let b of bugs)g.fillText(b.icon,b.x,b.y+10);
-
-g.fillStyle='#101d18';
-g.fillRect(x-13,588,10,22);
-g.fillRect(x+3,588,10,22);
-g.fillStyle='#a9c66c';
-g.fillRect(x-18,561,36,32);
-g.fillStyle='#e2b67f';
-g.beginPath();
-g.arc(x,554,12,0,7);
-g.fill();
-g.fillStyle='#e9d46c';
-g.fillRect(x-14,543,28,7);
-g.fillStyle='#83b7b1';
-g.fillRect(x-11,568,22,25);
-g.fillStyle='#202e29';
-g.fillRect(x-3,540,6,24);
-g.fillStyle='#b9ed65';
-g.fillRect(0,618,360,2);
-g.fillStyle='white';
-g.font='12px system-ui';
-g.fillText('DRAG TO MOVE • AUTO SPRAY',180,635);
-}
-
 function loop(now){
-let d=Math.min(.04,(now-last)/1000||0);
-last=now;
-if(playing)update(d);
-draw();
-requestAnimationFrame(loop);
+ const d=Math.min(.04,Math.max(0,(now-last)/1000||0));last=now;
+ if(playing&&!paused)update(d);
+ draw();requestAnimationFrame(loop);
 }
-requestAnimationFrame(loop);
+refreshScores();requestAnimationFrame(loop);
 </script>
 </body>
 </html>
